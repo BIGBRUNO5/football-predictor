@@ -10,7 +10,7 @@ def expected_value(model_prob, decimal_odds):
 
 
 def rank_predictions(target_odds=None, min_edge=0.03, top_n=20):
-    qs = Prediction.objects.select_related("fixture").filter(fixture__status="SCHEDULED")
+    qs = Prediction.objects.select_related("fixture__home_team", "fixture__away_team").filter(fixture__status="SCHEDULED")
 
     ranked = []
     for pred in qs:
@@ -30,6 +30,7 @@ def rank_predictions(target_odds=None, min_edge=0.03, top_n=20):
             ranked.append(
                 {
                     "fixture_id": pred.fixture_id,
+                    "fixture_name": f"{pred.fixture.home_team} vs {pred.fixture.away_team}",
                     "outcome": outcome,
                     "model_prob": round(prob, 4),
                     "odds": odds,
