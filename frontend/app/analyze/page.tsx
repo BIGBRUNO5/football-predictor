@@ -123,16 +123,10 @@ export default function AnalyzePage() {
               </div>
 
               <div className="mt-6 rounded-[24px] border border-slate-800 bg-slate-950/70 p-4">
-                <p className="text-sm text-slate-400">Prompt</p>
-                <div className="mt-2 flex items-center gap-2">
-                  <input
-                    placeholder="Ask the copilot..."
-                    className="flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200 outline-none placeholder:text-slate-500"
-                  />
-                  <button className="rounded-xl bg-cyan-500 px-3 py-2 text-sm font-medium text-slate-950 transition hover:bg-cyan-400">
-                    Send
-                  </button>
-                </div>
+                <p className="text-sm text-slate-400">Why this outcome?</p>
+                <p className="mt-2 text-sm leading-6 text-slate-300">
+                  The selected games are aligned by strong recent attacking trends, stable odds compression, and a simpler structure that reduces unnecessary risk.
+                </p>
               </div>
             </div>
           </div>

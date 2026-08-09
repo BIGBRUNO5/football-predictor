@@ -116,6 +116,9 @@ REST_FRAMEWORK = {
 CORS_ALLOWED_ORIGINS = config('CORS_ORIGINS', default='http://localhost:3000').split(',')
 
 FOOTBALL_API_KEY = config('FOOTBALL_API_KEY', default='')
+ODDS_API_KEY = config('ODDS_API_KEY', default='')
+FOOTBALL_DATA_RATE_LIMIT = config('FOOTBALL_DATA_RATE_LIMIT', default=10, cast=int)
+FOOTBALL_DATA_RATE_WINDOW_SECONDS = config('FOOTBALL_DATA_RATE_WINDOW_SECONDS', default=3600, cast=int)
 
 CELERY_BROKER_URL = config('CELERY_BROKER_URL', default='redis://localhost:6379/0')
 CELERY_RESULT_BACKEND = config('CELERY_RESULT_BACKEND', default='redis://localhost:6379/0')

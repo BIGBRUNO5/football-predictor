@@ -55,11 +55,11 @@ export default async function PredictionsPage() {
                 ) : (
                   data.map((row: any) => (
                     <tr key={`${row.fixture_id}-${row.outcome}`} className="border-t border-slate-800 bg-slate-900/60">
-                      <td className="px-6 py-4 font-medium text-white">{row.fixture_id}</td>
+                      <td className="px-6 py-4 font-medium text-white">{row.fixture_name ?? `#${row.fixture_id}`}</td>
                       <td className="px-6 py-4">{row.outcome}</td>
                       <td className="px-6 py-4">{(row.model_prob * 100).toFixed(1)}%</td>
-                      <td className="px-6 py-4">{row.odds}</td>
-                      <td className="px-6 py-4 text-cyan-300">{(row.edge * 100).toFixed(1)}%</td>
+                      <td className="px-6 py-4">{row.odds != null ? row.odds : 'N/A'}</td>
+                      <td className="px-6 py-4 text-cyan-300">{row.edge != null ? `${(row.edge * 100).toFixed(1)}%` : 'N/A'}</td>
                       <td className="px-6 py-4">
                         <Link href={`/analysis/${row.fixture_id}`} className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-sm font-medium text-cyan-200 transition hover:bg-cyan-500/20">
                           Analyze

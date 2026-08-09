@@ -12,11 +12,12 @@ Football Predictor is a full-stack football betting intelligence platform with a
 
 ## Project structure
 
-- `core/` — Django project settings and routing
-- `teams/`, `fixtures/`, `stats/`, `predictions/` — domain models and business logic
-- `ingestion/` — external data ingestion pipeline
-- `ml_engine/` — feature engineering and model training scaffolding
-- `recommendations/` — ranking and recommendation engine
+- `backend/` — Django backend project and apps
+- `backend/core/` — Django project settings, routing, WSGI/ASGI
+- `backend/teams/`, `backend/fixtures/`, `backend/stats/`, `backend/predictions/` — domain models and business logic
+- `backend/ingestion/` — external data ingestion pipeline
+- `backend/ml_engine/` — feature engineering and model training scaffolding
+- `backend/recommendations/` — ranking and recommendation engine
 - `frontend/` — Next.js app for the user interface
 
 ## Getting started
@@ -51,7 +52,25 @@ npm install
 cd ..
 ```
 
-### 5. Run the backend
+### 5. Create a local environment file
+Create a `.env` file at the project root with your Football Data API key:
+
+```bash
+cat > .env <<'EOF'
+FOOTBALL_API_KEY=4dc0fc55e5d145049e5639b7864d47f4
+EOF
+```
+
+The project uses `python-decouple` to read `.env`, and `.env` is already excluded by `.gitignore`.
+
+Add any keys you need here, for example:
+
+```bash
+FOOTBALL_API_KEY=4dc0fc55e5d145049e5639b7864d47f4
+ODDS_API_KEY=487235f7939594463601d8ad361186e5
+```
+
+### 6. Run the backend
 
 ```bash
 venv\Scripts\python.exe manage.py migrate

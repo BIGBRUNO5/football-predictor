@@ -2,15 +2,16 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
+import { buildInsights, calculateSlipMetrics } from '../../lib/slip';
 
 type Recommendation = {
   fixture_id: number;
   fixture_name: string;
   outcome: string;
   model_prob: number;
-  odds: number;
-  edge: number;
-  expected_value: number;
+  odds: number | null;
+  edge: number | null;
+  expected_value: number | null;
 };
 
 const initialGames = [
@@ -23,6 +24,7 @@ export default function DashboardClient() {
   const [showFullAnalysis, setShowFullAnalysis] = useState(false);
   const [selectedFixtureId, setSelectedFixtureId] = useState<number | null>(null);
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
+  const [selectedPicks, setSelectedPicks] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,7 +33,7 @@ export default function DashboardClient() {
       setLoading(true);
       setError(null);
       try {
-        const response = await api.get('/recommendations/top-picks/?min_odds=1.5&max_odds=4.5');
+        const response = await api.get('/recommendations/top-picks/');
         setRecommendations(response.data);
         if (response.data.length > 0) {
           setSelectedFixtureId(response.data[0].fixture_id);
@@ -50,6 +52,47 @@ export default function DashboardClient() {
   const selectedRecommendation = useMemo(() => {
     return recommendations.find((item) => item.fixture_id === selectedFixtureId) ?? recommendations[0] ?? null;
   }, [recommendations, selectedFixtureId]);
+
+  const selectedRecommendationData = useMemo(() => {
+    return recommendations.filter((item) => selectedPicks.includes(item.fixture_id));
+  }, [recommendations, selectedPicks]);
+
+  const slipMetrics = useMemo(() => {
+    return calculateSlipMetrics(
+      selectedRecommendationData.map((item) => ({
+        odds: item.odds,
+        edge: item.edge,
+      })),
+      10,
+    );
+  }, [selectedRecommendationData]);
+
+  const insights = useMemo(() => buildInsights(recommendations), [recommendations]);
+
+  const togglePick = (fixtureId: number) => {
+    setSelectedPicks((current) => {
+      const next = current.includes(fixtureId) ? current.filter((id) => id !== fixtureId) : [...current, fixtureId];
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('football-predictor-selected-picks', JSON.stringify(next));
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const persisted = window.localStorage.getItem('football-predictor-selected-picks');
+    if (persisted) {
+      try {
+        const parsed = JSON.parse(persisted);
+        if (Array.isArray(parsed)) {
+          setSelectedPicks(parsed);
+        }
+      } catch {
+        // ignore invalid stored data
+      }
+    }
+  }, []);
 
   return (
     <main className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100 sm:px-6 lg:px-8">
@@ -86,7 +129,7 @@ export default function DashboardClient() {
           </div>
           <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
             <p className="text-sm text-slate-400">Best edge</p>
-            <p className="mt-3 text-3xl font-semibold text-white">{recommendations[0] ? `+${recommendations[0].edge.toFixed(2)}` : '—'}</p>
+            <p className="mt-3 text-3xl font-semibold text-white">{recommendations[0] && recommendations[0].edge != null ? `+${recommendations[0].edge.toFixed(2)}` : '—'}</p>
           </div>
           <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
             <p className="text-sm text-slate-400">Risk mode</p>
@@ -141,13 +184,23 @@ export default function DashboardClient() {
                     >
                       <td className="px-4 py-3 font-medium text-white">{item.fixture_name}</td>
                       <td className="px-4 py-3">{item.outcome}</td>
-                      <td className="px-4 py-3">{item.odds.toFixed(2)}</td>
-                      <td className="px-4 py-3 text-cyan-300">+{item.edge.toFixed(2)}</td>
-                      <td className="px-4 py-3">{item.expected_value.toFixed(2)}</td>
+                      <td className="px-4 py-3">{item.odds ? item.odds.toFixed(2) : 'N/A'}</td>
+                      <td className="px-4 py-3 text-cyan-300">{item.edge !== null && item.edge !== undefined ? `+${item.edge.toFixed(2)}` : 'N/A'}</td>
+                      <td className="px-4 py-3">{item.expected_value !== null && item.expected_value !== undefined ? item.expected_value.toFixed(2) : 'N/A'}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            <div className="mt-5 grid gap-3 md:grid-cols-3">
+              {insights.map((insight) => (
+                <div key={insight.title} className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
+                  <p className="text-sm text-slate-400">{insight.title}</p>
+                  <p className="mt-2 text-xl font-semibold text-white">{insight.value}</p>
+                  <p className="mt-2 text-sm leading-6 text-slate-300">{insight.detail}</p>
+                </div>
+              ))}
             </div>
 
             {showFullAnalysis && selectedRecommendation && (
@@ -167,11 +220,15 @@ export default function DashboardClient() {
                   </div>
                   <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
                     <p className="text-sm text-slate-400">Book odds</p>
-                    <p className="mt-1 text-xl font-semibold text-white">{selectedRecommendation.odds.toFixed(2)}</p>
+                    <p className="mt-1 text-xl font-semibold text-white">
+                      {selectedRecommendation.odds != null ? selectedRecommendation.odds.toFixed(2) : 'N/A'}
+                    </p>
                   </div>
                   <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
                     <p className="text-sm text-slate-400">Expected value</p>
-                    <p className="mt-1 text-xl font-semibold text-white">{selectedRecommendation.expected_value.toFixed(2)}</p>
+                    <p className="mt-1 text-xl font-semibold text-white">
+                      {selectedRecommendation.expected_value != null ? selectedRecommendation.expected_value.toFixed(2) : 'N/A'}
+                    </p>
                   </div>
                 </div>
 
@@ -184,17 +241,53 @@ export default function DashboardClient() {
 
           <div className="space-y-6">
             <div className="rounded-[28px] border border-slate-800 bg-slate-900/80 p-6 shadow-2xl shadow-black/20">
+              <p className="text-sm text-cyan-300">Smart slip builder</p>
+              <h2 className="mt-2 text-2xl font-semibold text-white">Build a single slip</h2>
+
+              <div className="mt-5 rounded-[24px] border border-cyan-400/20 bg-cyan-500/10 p-5">
+                <p className="text-sm text-cyan-200">Slip snapshot</p>
+                <p className="mt-2 text-3xl font-semibold text-white">{slipMetrics.selectionCount} picks • {slipMetrics.combinedOdds.toFixed(2)}x</p>
+                <p className="mt-3 text-sm leading-6 text-slate-200">
+                  Projected payout: {slipMetrics.projectedPayout.toFixed(2)} from a 10 unit stake. Risk: {slipMetrics.riskLevel} • Variance: {slipMetrics.varianceLevel}.
+                </p>
+              </div>
+
+              <div className="mt-5 space-y-3">
+                {recommendations.slice(0, 4).map((item) => {
+                  const active = selectedPicks.includes(item.fixture_id);
+                  return (
+                    <button
+                      key={item.fixture_id}
+                      onClick={() => togglePick(item.fixture_id)}
+                      className={`flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-left transition ${active ? 'border-cyan-400/40 bg-cyan-500/10 text-white' : 'border-slate-800 bg-slate-950/70 text-slate-300'}`}
+                    >
+                      <div>
+                        <p className="font-medium">{item.fixture_name}</p>
+                        <p className="mt-1 text-sm text-slate-400">{item.outcome} • {item.odds != null ? `${item.odds.toFixed(2)} odds` : 'No market odds'}</p>
+                      </div>
+                      <span className="text-sm text-cyan-300">{active ? 'Selected' : 'Add'}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="rounded-[28px] border border-slate-800 bg-slate-900/80 p-6 shadow-2xl shadow-black/20">
               <p className="text-sm text-cyan-300">Why this outcome?</p>
               <h2 className="mt-2 text-2xl font-semibold text-white">Reasoning behind the recommendation</h2>
 
               <div className="mt-5 rounded-[24px] border border-cyan-400/20 bg-cyan-500/10 p-5">
                 <p className="text-sm text-cyan-200">Current recommendation</p>
                 <p className="mt-2 text-3xl font-semibold text-white">
-                  {selectedRecommendation ? `${selectedRecommendation.outcome} • ${selectedRecommendation.odds.toFixed(2)}` : 'Waiting for data'}
+                  {selectedRecommendation
+                    ? `${selectedRecommendation.outcome} • ${selectedRecommendation.odds != null ? selectedRecommendation.odds.toFixed(2) : 'No market odds'}`
+                    : 'Waiting for data'}
                 </p>
                 <p className="mt-3 text-sm leading-6 text-slate-200">
                   {selectedRecommendation
-                    ? `The model estimates a ${selectedRecommendation.model_prob.toFixed(2)} probability with a ${selectedRecommendation.edge.toFixed(2)} edge over the market.`
+                    ? selectedRecommendation.edge != null
+                      ? `The model estimates a ${selectedRecommendation.model_prob.toFixed(2)} probability with a ${selectedRecommendation.edge.toFixed(2)} edge over the market.`
+                      : `The model estimates a ${selectedRecommendation.model_prob.toFixed(2)} probability with live odds unavailable.`
                     : 'The recommendation panel will populate once the backend returns the latest picks.'}
                 </p>
               </div>
@@ -204,26 +297,6 @@ export default function DashboardClient() {
                 <li className="rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-3">The market price is slightly softer than the underlying probability, creating a value edge.</li>
                 <li className="rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-3">The combination still gives you exposure to upside without overloading the slip with high-risk picks.</li>
               </ul>
-            </div>
-
-            <div className="rounded-[28px] border border-slate-800 bg-slate-900/80 p-6 shadow-2xl shadow-black/20">
-              <p className="text-sm text-cyan-300">Selected games</p>
-              <h2 className="mt-2 text-xl font-semibold text-white">Your checklist</h2>
-
-              <div className="mt-5 space-y-3">
-                {initialGames.map((game) => (
-                  <label key={game.name} className="flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-3 transition hover:border-cyan-400/30">
-                    <div className="flex items-center gap-3">
-                      <input type="checkbox" defaultChecked={game.selected} className="h-4 w-4 rounded border-slate-700 bg-slate-900" />
-                      <div>
-                        <p className="font-medium text-white">{game.name}</p>
-                        <p className="text-sm text-slate-400">Suggested pick: {game.pick}</p>
-                      </div>
-                    </div>
-                    <span className="text-sm text-slate-500">{game.selected ? 'Included' : 'Optional'}</span>
-                  </label>
-                ))}
-              </div>
             </div>
           </div>
         </section>
